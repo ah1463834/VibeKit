@@ -66,7 +66,11 @@ function withAlpha(hex: string, alpha: string) {
 function applyCase(text: string, mode: TextCase) {
   if (mode === "upper") return text.toUpperCase();
   if (mode === "title") {
-    return text.replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
+    return text.replace(/\w\S*/g, (word) => {
+      // keep acronyms, model numbers and mixed-case brand names intact
+      if (/[A-Z]/.test(word.slice(1)) || /\d/.test(word)) return word;
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    });
   }
   return text;
 }
