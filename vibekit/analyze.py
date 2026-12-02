@@ -9,7 +9,7 @@ What it extracts:
   * motion energy (mean / p90 / per-second series)
   * dominant colour palette
   * audio onset envelope + rough BPM
-  * a heuristic style classification (viral3d / documentary / kinetic / cinematic / minimal)
+  * a heuristic style classification (viral3d / documentary / kinetic / cinematic / minimal / explainer3d)
   * a human-readable recipe + prompt pack
 """
 
@@ -83,6 +83,16 @@ STYLES: Dict[str, Dict[str, Any]] = {
         "text_case": "sentence",
         "transitions": ["fade", "wipe"],
         "camera": "static",
+        "text_animation": "fade_up",
+    },
+    "explainer3d": {
+        "label": "Isometric Explainer",
+        "description": "Bright pastel 3D-isometric explainer: flat-shaded objects on a paper stage, slow camera drift and heavy black type.",
+        "display_font": "Inter",
+        "body_font": "Inter",
+        "text_case": "sentence",
+        "transitions": ["crossfade", "slow_zoom"],
+        "camera": "slow_isometric_drift",
         "text_animation": "fade_up",
     },
 }
@@ -486,7 +496,15 @@ def classify(
     energy = motion["mean"]
     bpm = audio.get("bpm") or 0
     first = palette[0] if palette else {"luminance": 0.5, "saturation": 0.3}
-    dark = first["luminance"] < 0.32
+    weights = [float(item.get("weight") or 0) for item in palette]
+    weight_sum = sum(weights)
+    mean_lum = (
+        sum(float(item.get("luminance") or 0) * float(item.get("weight") or 0) for item in palette)
+        / weight_sum
+        if weight_sum > 0
+        else 0.5
+    )
+    dark = mean_lum < 0.32
     saturated = np.mean([item["saturation"] for item in palette[:4]]) if palette else 0.3
 
     if cpm >= 28 or (energy >= 0.075 and cpm >= 18):
@@ -497,6 +515,16 @@ def classify(
         style = "kinetic"
     elif dark and energy < 0.05:
         style = "cinematic"
+    elif (
+        not dark
+        and mean_lum >= 0.55
+        and saturated <= 0.34
+        and energy < 0.07
+        and (cpm <= 8 or avg_shot >= 8)
+        and len(palette) >= 5
+    ):
+        # bright, low-saturation, long-shot visuals read as scene-based 3D explainers
+        style = "explainer3d"
     else:
         style = "minimal"
 
@@ -509,7 +537,14 @@ def classify(
     elif style == "kinetic":
         confidence = min(0.9, 0.6 + saturated / 3)
     elif style == "cinematic":
-        confidence = min(0.9, 0.6 + (0.32 - first["luminance"]) * 2)
+        confidence = min(0.9, 0.6 + (0.32 - mean_lum) * 2)
+    elif style == "explainer3d":
+        confidence = min(
+            0.9,
+            0.62
+            + min(0.2, max(0.0, (avg_shot - 8) / 60))
+            + max(0.0, 0.1 - saturated),
+        )
 
     return {
         "name": style,
@@ -536,6 +571,19 @@ def build_recipe(kit: Dict[str, Any]) -> List[str]:
     style = kit["style"]
     bpm = style.get("bpm")
     shot = style["avg_shot_seconds"]
+    if style.get("name") == "explainer3d":
+        return [
+            "Build every beat as a bright, flat-shaded isometric scene: objects on a paper stage, not a text card.",
+            f"Hold each scene ≈ {max(4.0, min(8.0, shot)):.1f}s and move the camera slowly (2–6% push), no hard cuts.",
+            f"Palette: {', '.join(palette) if palette else 'pastel'} — pastel surfaces, one saturated accent, black ink.",
+            "Type: heavy grotesque (Inter 800–900), sentence case, top-aligned at 6–8% of frame width.",
+            "Animate the objects (bobbing spheres, a cart, falling parts) and keep the type still.",
+            "Add paper grain, soft contact shadows and a light vignette; no neon glow, no chromatic aberration.",
+        ] + (
+            [f"Sync scene changes to the {bpm} BPM grid, but let each scene breathe for several bars."]
+            if bpm
+            else []
+        )
     recipe = [
         f"Open on a 0.4s hit: scale from 1.15 → 1.0 with a fast ease-out and a white flash.",
         f"Keep the cut rate around {style['cuts_per_minute']} cuts/min (average shot ≈ {shot}s).",
@@ -554,6 +602,25 @@ def build_prompt_pack(kit: Dict[str, Any]) -> str:
     style = kit["style"]
     palette = ", ".join(item["hex"] for item in kit["palette"][:5])
     bpm = style.get("bpm") or "unknown"
+    if style.get("name") == "explainer3d":
+        return f"""VIBEKIT PROMPT PACK — ISOMETRIC EXPLAINER
+==========================================
+
+Style: {style['label']} — {style['description']}
+Source: {kit['source']['aspect']}, {kit['source']['duration']}s, {kit['source']['fps']}fps
+Palette: {palette}
+Pacing: {style['cuts_per_minute']} cuts/min, avg shot {style['avg_shot_seconds']}s, energy {style['energy']}
+Audio: {bpm} BPM
+
+Use this prompt with an AI video/image tool or a human designer:
+"Create a bright 3D-isometric explainer scene in a {kit['source']['aspect']} frame.
+Flat-shaded, toy-like objects sit on a pale paper stage with soft contact shadows.
+Use the palette {palette}: pastel surfaces, one saturated accent (lime/coral), black ink.
+Camera drifts slowly across the scene (2–6% push), one idea per scene, no hard cuts.
+Typography is a heavy black grotesque (Inter 800–900), sentence case, placed at the top
+with generous whitespace. Animate the objects, not the words. Add paper grain and a
+light vignette. Keep it clean, calm and factual — hook, explain, payoff, CTA."
+"""
     return f"""VIBEKIT PROMPT PACK
 ===================
 

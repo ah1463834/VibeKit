@@ -34,6 +34,11 @@ STYLE_ALIASES = {
     "typography": "kinetic",
     "cinematic": "cinematic",
     "minimal": "minimal",
+    "explainer3d": "explainer3d",
+    "isometric": "explainer3d",
+    "explainer": "explainer3d",
+    "iso": "explainer3d",
+    "3d-explainer": "explainer3d",
 }
 
 
@@ -66,6 +71,46 @@ def clean_lines(lines: List[str]) -> List[str]:
     return result
 
 
+def build_isometric_palette(
+    raw_palette: List[Dict[str, Any]], dark_hex: str, light_hex: str
+) -> List[str]:
+    """Palette order used by the isometric renderer.
+
+    [paper, cool pastel, warm pastel, accent, ink, white]
+    """
+    def lum(item: Dict[str, Any]) -> float:
+        return float(item.get("luminance") or 0)
+
+    def sat(item: Dict[str, Any]) -> float:
+        return float(item.get("saturation") or 0)
+
+    paper_candidates = [item for item in raw_palette if lum(item) >= 0.62]
+    paper = paper_candidates[0]["hex"] if paper_candidates else light_hex
+    used = {paper}
+
+    cool_candidates = [
+        item
+        for item in raw_palette
+        if item["hex"] not in used and 0.35 <= lum(item) <= 0.85 and sat(item) < 0.45
+    ]
+    cool = cool_candidates[0]["hex"] if cool_candidates else "#9fb8c9"
+    used.add(cool)
+
+    warm_candidates = [
+        item
+        for item in raw_palette
+        if item["hex"] not in used and 0.30 <= lum(item) <= 0.90 and sat(item) >= 0.08
+    ]
+    warm = warm_candidates[0]["hex"] if warm_candidates else "#d3b184"
+    used.add(warm)
+
+    accent_candidates = [item for item in raw_palette if item["hex"] not in used]
+    accent = max(accent_candidates, key=sat)["hex"] if accent_candidates else "#3d8a63"
+
+    ink = dark_hex if dark_hex != "#0b0714" else "#15171a"
+    return [paper, cool, warm, accent, ink, "#ffffff"]
+
+
 def build_props(
     kit: Dict[str, Any],
     lines: List[str],
@@ -91,23 +136,16 @@ def build_props(
             "Save this / follow for part 2",
         ]
 
-    intro = 1.6
-    outrow = 2.2
-    per_line = 2.4
+    if style_name == "explainer3d":
+        # the reference holds each scene for several seconds; keep the type calm too
+        intro, outrow, per_line = 2.4, 3.2, 5.5
+    else:
+        intro, outrow, per_line = 1.6, 2.2, 2.4
     body_lines = max(0, len(text_lines) - 2)
     duration = min(max_seconds, max(8.0, intro + outrow + per_line * body_lines))
     duration_in_frames = int(round(duration * fps))
 
     raw_palette = [item for item in (kit.get("palette") or []) if item.get("hex")]
-    vivid = [item["hex"] for item in raw_palette if float(item.get("saturation") or 0) >= 0.25]
-    fallbacks = ["#8b5cf6", "#ec4899", "#22d3ee", "#f59e0b"]
-    for fallback in fallbacks:
-        if len(vivid) >= 4:
-            break
-        if fallback not in vivid:
-            vivid.append(fallback)
-    palette = vivid[:4]
-
     by_luminance = sorted(raw_palette, key=lambda item: float(item.get("luminance") or 0))
     dark_candidates = [
         item
@@ -121,7 +159,19 @@ def build_props(
     ]
     dark_hex = dark_candidates[0]["hex"] if dark_candidates else "#0b0714"
     light_hex = light_candidates[-1]["hex"] if light_candidates else "#f4f0ff"
-    palette.extend([dark_hex, light_hex])
+
+    if style_name == "explainer3d":
+        palette = build_isometric_palette(raw_palette, dark_hex, light_hex)
+    else:
+        vivid = [item["hex"] for item in raw_palette if float(item.get("saturation") or 0) >= 0.25]
+        fallbacks = ["#8b5cf6", "#ec4899", "#22d3ee", "#f59e0b"]
+        for fallback in fallbacks:
+            if len(vivid) >= 4:
+                break
+            if fallback not in vivid:
+                vivid.append(fallback)
+        palette = vivid[:4]
+        palette.extend([dark_hex, light_hex])
 
     return {
         "title": text_lines[0],

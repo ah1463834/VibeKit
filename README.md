@@ -25,7 +25,9 @@ reference.mp4 ──► analyze ──► style-kit.json ──► generate ─�
 | Style class | heuristic scoring over pacing / energy / saturation / luminance |
 | Vision description *(optional)* | OpenRouter vision model on 4 sampled frames |
 
-Style classes: `viral3d`, `kinetic`, `cinematic`, `documentary`, `minimal`.
+Style classes: `viral3d`, `kinetic`, `cinematic`, `documentary`, `minimal`, `explainer3d`.
+
+`explainer3d` is the object-based one: bright pastel isometric scenes, flat-shaded props, a slow drifting camera and heavy black type. It is detected automatically for bright, low-saturation references with long shots, and can be forced with `--style explainer3d` (aliases: `isometric`, `explainer`).
 
 Each kit contains `style-kit.json`, `style-kit.md`, `prompt-pack.txt`, and sampled `frames/`.
 
@@ -135,6 +137,7 @@ The Remotion composition (`engine/src/VibeVideo.tsx`) renders each style differe
 - **cinematic** — letterboxing, dark grade, slow push, fade-up type
 - **documentary** — clean lower-third feel, gentle push, restrained palette
 - **minimal** — light background, static camera, quiet fades
+- **explainer3d** — bright pastel isometric stage, flat-shaded SVG props (chip, labelled blocks, machine), slow camera drift, heavy black type
 
 All variants share the kit palette, display/body fonts and CTA lockup.
 

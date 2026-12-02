@@ -8,6 +8,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { IsoVideo } from "./IsoVideo";
 
 export type TextCase = "upper" | "title" | "sentence";
 
@@ -571,6 +572,9 @@ function cameraTransform(frame: number, duration: number, style: string) {
 export const VibeVideo: React.FC<VibeProps> = (props) => {
   const frame = useCurrentFrame();
   const config = useVideoConfig();
+  if (props.style === "explainer3d") {
+    return <IsoVideo {...props} />;
+  }
   const fps = props.fps || config.fps;
   const duration = props.durationInFrames || config.durationInFrames;
   const intro = Math.min(Math.round(fps * 1.6), Math.max(1, Math.round(duration * 0.2)));

@@ -22,7 +22,7 @@ on:
       style:
         description: "Style override"
         type: choice
-        options: [auto, viral3d, kinetic, cinematic, documentary, minimal]
+        options: [auto, explainer3d, viral3d, kinetic, cinematic, documentary, minimal]
         default: auto
       aspect:
         description: "Output frame"
