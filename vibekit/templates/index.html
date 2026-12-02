@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VibeKit — clone the vibe, not the video</title>
+<style>
+  :root {
+    --bg: #07050f;
+    --panel: rgba(22, 16, 40, 0.72);
+    --panel-2: rgba(31, 22, 56, 0.6);
+    --border: rgba(160, 130, 255, 0.18);
+    --text: #f2edff;
+    --muted: #a79ec9;
+    --violet: #8b5cf6;
+    --pink: #ec4899;
+    --cyan: #22d3ee;
+    --amber: #f59e0b;
+    --green: #34d399;
+    --red: #f87171;
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 600px at 12% -8%, rgba(139, 92, 246, 0.32), transparent 60%),
+      radial-gradient(800px 600px at 100% 8%, rgba(236, 72, 153, 0.22), transparent 55%),
+      radial-gradient(700px 500px at 50% 110%, rgba(34, 211, 238, 0.16), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 40px 22px 80px; }
+  header.hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 26px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 14px;
+    background: conic-gradient(from 210deg, var(--violet), var(--pink), var(--amber), var(--cyan), var(--violet));
+    box-shadow: 0 10px 40px rgba(139, 92, 246, 0.45);
+    display: grid; place-items: center; font-weight: 800; font-size: 20px; color: #0b0714;
+  }
+  h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); letter-spacing: -0.035em; line-height: 1.05; }
+  h1 span { background: linear-gradient(100deg, #c4b5fd, #f9a8d4 45%, #67e8f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tagline { color: var(--muted); font-size: 15px; margin-top: 4px; letter-spacing: 0.01em; }
+  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    font-size: 12px; letter-spacing: 0.04em; color: #d8d0f5;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.04);
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  }
+  .pill b { color: var(--cyan); font-weight: 600; }
+
+  .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 22px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 24px 80px rgba(0,0,0,0.35);
+    overflow: hidden;
+  }
+  .card-head { padding: 20px 22px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .card-head h2 { margin: 0; font-size: 16px; letter-spacing: 0.01em; }
+  .step-num {
+    width: 24px; height: 24px; border-radius: 8px; display: inline-grid; place-items: center;
+    font-size: 12px; font-weight: 700; color: #0b0714;
+    background: linear-gradient(135deg, var(--cyan), #a5f3fc); margin-right: 9px;
+  }
+  .card-body { padding: 18px 22px 22px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+
+  .tabs { display: inline-flex; background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 14px; }
+  .tabs button {
+    appearance: none; border: 0; background: transparent; color: var(--muted);
+    padding: 7px 16px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all 0.18s ease; font-family: inherit;
+  }
+  .tabs button.active { background: linear-gradient(135deg, rgba(139,92,246,0.9), rgba(236,72,153,0.85)); color: white; box-shadow: 0 6px 20px rgba(139,92,246,0.35); }
+
+  .drop {
+    display: block;
+    border: 1.5px dashed rgba(170, 145, 255, 0.38); border-radius: 16px;
+    padding: 30px 20px; text-align: center; cursor: pointer;
+    background: rgba(139, 92, 246, 0.06); transition: all 0.2s ease;
+  }
+  .drop:hover, .drop.dragover { border-color: var(--pink); background: rgba(236, 72, 153, 0.08); }
+  .drop .icon { color: #a79ec9; display: flex; justify-content: center; }
+  .drop .icon svg { width: 34px; height: 34px; }
+  .drop .big { font-weight: 600; margin-top: 8px; font-size: 14px; }
+  .drop .small { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .drop.has-file { border-style: solid; border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.08); }
+
+  input[type=text], input[type=url], textarea, select {
+    width: 100%; background: rgba(10, 6, 22, 0.65); color: var(--text);
+    border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px;
+    font-size: 14px; font-family: inherit; outline: none; transition: border-color 0.18s ease;
+  }
+  input[type=text]:focus, input[type=url]:focus, textarea:focus, select:focus { border-color: rgba(236, 72, 153, 0.6); }
+  textarea { resize: vertical; min-height: 124px; line-height: 1.6; }
+  select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.03em; }
+
+  .btn {
+    appearance: none; border: 0; cursor: pointer; font-family: inherit; font-weight: 700;
+    font-size: 14px; padding: 13px 22px; border-radius: 13px; color: white;
+    background: linear-gradient(120deg, var(--violet), var(--pink));
+    box-shadow: 0 14px 40px rgba(236, 72, 153, 0.28);
+    transition: transform 0.15s ease, opacity 0.2s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn.ghost { background: rgba(255,255,255,0.06); border: 1px solid var(--border); box-shadow: none; color: var(--text); }
+  .btn.small { padding: 8px 14px; font-size: 12px; border-radius: 10px; }
+  .btn.wide { width: 100%; margin-top: 6px; }
+
+  .check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); cursor: pointer; user-select: none; }
+  .check input { accent-color: var(--pink); width: 15px; height: 15px; }
+
+  .progress-block { margin-top: 16px; display: none; }
+  .progress-block.on { display: block; }
+  .progress-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+  .progress-top b { color: var(--text); font-weight: 600; }
+  .bar { height: 9px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--cyan), var(--violet), var(--pink)); transition: width 0.45s ease; position: relative; }
+  .bar > i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); animation: shimmer 1.4s linear infinite; }
+  @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  .error-box { margin-top: 14px; border: 1px solid rgba(248,113,113,0.4); background: rgba(248,113,113,0.08); color: #fecaca; font-size: 12.5px; border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; display: none; max-height: 220px; overflow: auto; }
+  .error-box.on { display: block; }
+
+  .kit { display: none; margin-top: 20px; border-top: 1px solid var(--border); padding-top: 20px; }
+  .kit.on { display: block; animation: rise 0.5s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .kit-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .badge { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 7px 13px; border-radius: 999px; background: linear-gradient(120deg, rgba(139,92,246,0.35), rgba(34,211,238,0.28)); border: 1px solid rgba(196,181,253,0.4); }
+  .conf { font-size: 12px; color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+  @media (max-width: 520px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+  .stat .k { font-size: 10px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+  .stat .v { font-size: 16px; font-weight: 700; margin-top: 2px; }
+
+  .swatches { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+  .swatch { width: 52px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); background: #0b0714; cursor: pointer; }
+  .swatch .chip { height: 40px; }
+  .swatch .hex { font-size: 9px; text-align: center; padding: 3px 0 4px; color: var(--muted); font-family: ui-monospace, monospace; }
+
+  .frames { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; }
+  .frames img { width: 78px; height: 112px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); flex: 0 0 auto; }
+
+  details { border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; margin-bottom: 10px; background: rgba(255,255,255,0.025); }
+  details summary { cursor: pointer; padding: 12px 0; font-size: 13px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details summary::-webkit-details-marker { display: none; }
+  details[open] summary { border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+  details .content { padding: 0 0 14px; font-size: 12.5px; color: #d6cff0; }
+  .recipe { margin: 0; padding-left: 20px; }
+  .recipe li { margin-bottom: 7px; }
+  pre.prompt { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; line-height: 1.6; background: rgba(5,3,12,0.6); border-radius: 10px; padding: 12px; max-height: 240px; overflow: auto; color: #cfc6ec; }
+
+  .video-area { display: none; margin-top: 18px; }
+  .video-area.on { display: block; animation: rise 0.5s ease; }
+  video { width: 100%; border-radius: 16px; border: 1px solid var(--border); background: #000; box-shadow: 0 20px 70px rgba(139,92,246,0.25); }
+  .video-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(90px); background: #1c1433; border: 1px solid var(--border); color: var(--text); padding: 11px 18px; border-radius: 12px; font-size: 13px; opacity: 0; transition: all 0.3s ease; z-index: 50; }
+  .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .footnote { text-align: center; color: #6f6690; font-size: 12px; margin-top: 34px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <div class="brand">
+        <div class="logo">V</div>
+        <div>
+          <h1>Vibe<span>Kit</span></h1>
+          <div class="tagline">Clone the vibe, not the video. — analyze any reference, get a reusable style kit + a new motion-graphics video.</div>
+        </div>
+      </div>
+    </div>
+    <div class="pill-row">
+      <span class="pill"><b>analyze</b> · palette · pacing · cuts · BPM</span>
+      <span class="pill"><b>generate</b> · Remotion render</span>
+      <span class="pill"><b>export</b> · kit + props + MP4</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT -->
+    <section>
+      <div class="card">
+        <div class="card-head">
+          <h2><span class="step-num">1</span>Reference video</h2>
+          <span class="pill" id="enginePill">checking engine…</span>
+        </div>
+        <div class="card-body">
+          <p class="hint">Upload a clip or paste a link (YouTube, TikTok, Instagram, X…). VibeKit reads pacing, palette, motion and audio, then writes a Style Kit. Your footage is never reused in the output.</p>
+
+          <div class="tabs">
+            <button id="tabUpload" class="active" type="button">Upload file</button>
+            <button id="tabLink" type="button">Paste link</button>
+          </div>
+
+          <div id="paneUpload">
+            <label class="drop" id="drop" for="file">
+              <div class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2.5" y="4.5" width="19" height="15" rx="3" />
+                  <path d="M7 4.5v15M17 4.5v15M2.5 9.5h4.5M2.5 14.5h4.5M17 9.5h4.5M17 14.5h4.5" />
+                </svg>
+              </div>
+              <div class="big" id="dropTitle">Drop a video here or click to browse</div>
+              <div class="small" id="dropMeta">MP4, MOV, WebM · up to 1 GB</div>
+              <input id="file" type="file" accept="video/*" hidden />
+            </label>
+          </div>
+
+          <div id="paneLink" style="display:none">
+            <div class="field">
+              <label for="url">Reference link</label>
+              <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=…" />
+            </div>
+          </div>
+
+          <label class="check" style="margin: 12px 0 4px">
+            <input type="checkbox" id="vision" />
+            Add AI vision pass (OpenRouter key required) for richer transitions/typography
+          </label>
+
+          <button class="btn wide" id="analyzeBtn" type="button">Analyze reference →</button>
+
+          <div class="progress-block" id="analyzeProgress">
+            <div class="progress-top"><span><b id="analyzeStage">Working</b> — <span id="analyzeMsg">…</span></span><span id="analyzePct">0%</span></div>
+            <div class="bar"><i id="analyzeBar"></i></div>
+          </div>
+          <div class="error-box" id="analyzeError"></div>
+
+          <div class="kit" id="kit">
+            <div class="kit-top">
+              <span class="badge" id="kitStyle">—</span>
+              <span class="conf" id="kitConf"></span>
+            </div>
+            <div class="stats">
+              <div class="stat"><div class="k">Pacing</div><div class="v" id="kitCpm">–</div></div>
+              <div class="stat"><div class="k">BPM</div><div class="v" id="kitBpm">–</div></div>
+              <div class="stat"><div class="k">Frame</div><div class="v" id="kitAspect">–</div></div>
+              <div class="stat"><div class="k">Length</div><div class="v" id="kitDuration">–</div></div>
+            </div>
+            <div class="swatches" id="swatches"></div>
+            <div class="frames" id="frames"></div>
+            <details open>
+              <summary>Style recipe <span style="color:var(--muted);font-weight:400">▾</span></summary>
+              <div class="content"><ol class="recipe" id="recipe"></ol></div>
+            </details>
+            <details>
+              <summary>Prompt pack <button class="btn small ghost" id="copyPrompt" type="button">Copy</button></summary>
+              <div class="content"><pre class="prompt" id="promptPack"></pre></div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT -->
+    <section>
+      <div class="card">
+        <div class="card-head">
+          <h2><span class="step-num">2</span>New video</h2>
+        </div>
+        <div class="card-body">
+          <p class="hint">Write one beat per line. First line = hook, last line = CTA. The renderer applies the kit's palette, type and motion.</p>
+
+          <div class="field">
+            <label for="script">Script (one beat per line)</label>
+            <textarea id="script" spellcheck="false">I built a video that clones vibes
+No footage, no copyright
+Just palette, pacing and type
+Follow for part 2</textarea>
+          </div>
+
+          <div class="row">
+            <div class="field">
+              <label for="style">Style</label>
+              <select id="style">
+                <option value="">Auto (from kit)</option>
+                <option value="viral3d">Viral 3D</option>
+                <option value="kinetic">Kinetic type</option>
+                <option value="cinematic">Cinematic</option>
+                <option value="documentary">Documentary</option>
+                <option value="minimal">Minimal</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="aspect">Frame</label>
+              <select id="aspect">
+                <option value="">Auto (from source)</option>
+                <option value="9:16">9:16 vertical</option>
+                <option value="16:9">16:9 wide</option>
+                <option value="1:1">1:1 square</option>
+                <option value="4:5">4:5 feed</option>
+                <option value="4:3">4:3 classic</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="check" style="margin: 2px 0 10px">
+            <input type="checkbox" id="render" checked />
+            Render MP4 now (slower) — uncheck to only build the project
+          </label>
+
+          <button class="btn wide" id="generateBtn" type="button" disabled>Generate video →</button>
+
+          <div class="progress-block" id="generateProgress">
+            <div class="progress-top"><span><b id="generateStage">Working</b> — <span id="generateMsg">…</span></span><span id="generatePct">0%</span></div>
+            <div class="bar"><i id="generateBar"></i></div>
+          </div>
+          <div class="error-box" id="generateError"></div>
+
+          <div class="video-area" id="videoArea">
+            <video id="video" controls playsinline></video>
+            <div class="video-actions">
+              <a class="btn small" id="downloadVideo" href="#" download>Download MP4</a>
+              <a class="btn small ghost" id="downloadZip" href="#" download>Project ZIP</a>
+              <a class="btn small ghost" id="downloadProps" href="#" download>props.json</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="footnote">VibeKit · Python analysis + Remotion renderer · style transfer only, original footage is never re-used.</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { job: null, kit: null, polling: null, mode: "analyze" };
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("on");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("on"), 2200);
+}
+
+function setTabs(mode) {
+  $("tabUpload").classList.toggle("active", mode === "upload");
+  $("tabLink").classList.toggle("active", mode === "link");
+  $("paneUpload").style.display = mode === "upload" ? "" : "none";
+  $("paneLink").style.display = mode === "link" ? "" : "none";
+}
+
+$("tabUpload").onclick = () => setTabs("upload");
+$("tabLink").onclick = () => setTabs("link");
+
+const drop = $("drop");
+const fileInput = $("file");
+["dragenter", "dragover"].forEach((evt) => drop.addEventListener(evt, (e) => { e.preventDefault(); drop.classList.add("dragover"); }));
+["dragleave", "drop"].forEach((evt) => drop.addEventListener(evt, (e) => { e.preventDefault(); drop.classList.remove("dragover"); }));
+drop.addEventListener("drop", (e) => {
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    fileInput.files = e.dataTransfer.files;
+    onFilePicked();
+  }
+});
+fileInput.addEventListener("change", onFilePicked);
+
+function onFilePicked() {
+  const file = fileInput.files[0];
+  if (!file) return;
+  drop.classList.add("has-file");
+  $("dropTitle").textContent = file.name;
+  $("dropMeta").textContent = (file.size / (1024 * 1024)).toFixed(1) + " MB · ready to analyze";
+}
+
+function bytes(n) { return n > 1024 * 1024 ? (n / (1024 * 1024)).toFixed(1) + " MB" : Math.round(n / 1024) + " KB"; }
+
+function showError(which, text) {
+  const el = $(which + "Error");
+  el.textContent = text;
+  el.classList.add("on");
+}
+function clearError(which) { $(which + "Error").classList.remove("on"); }
+
+function setProgress(which, on, pct, stage, msg) {
+  $(which + "Progress").classList.toggle("on", on);
+  if (pct !== undefined) {
+    $(which + "Bar").style.width = Math.max(3, Math.min(100, pct)) + "%";
+    $(which + "Pct").textContent = Math.round(pct) + "%";
+  }
+  if (stage !== undefined) $(which + "Stage").textContent = stage;
+  if (msg !== undefined) $(which + "Msg").textContent = msg;
+}
+
+async function health() {
+  try {
+    const r = await fetch("/api/health");
+    const d = await r.json();
+    $("enginePill").innerHTML = d.engine ? "<b>engine</b> ready" : "<b>engine</b> not installed";
+  } catch (e) {
+    $("enginePill").textContent = "offline";
+  }
+}
+
+$("analyzeBtn").onclick = async () => {
+  clearError("analyze");
+  $("kit").classList.remove("on");
+  const isUpload = $("paneUpload").style.display !== "none";
+  const form = new FormData();
+  if (isUpload) {
+    if (!fileInput.files[0]) { toast("Pick a video file first"); return; }
+    form.append("video", fileInput.files[0]);
+  } else {
+    const url = $("url").value.trim();
+    if (!url) { toast("Paste a link first"); return; }
+    form.append("url", url);
+  }
+  form.append("vision", $("vision").checked ? "1" : "0");
+
+  $("analyzeBtn").disabled = true;
+  setProgress("analyze", true, 5, "Uploading", "Sending the reference…");
+  try {
+    const r = await fetch("/api/analyze", { method: "POST", body: form });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "Could not start analysis");
+    state.job = data.job.id;
+    state.mode = "analyze";
+    poll();
+  } catch (e) {
+    $("analyzeBtn").disabled = false;
+    setProgress("analyze", false);
+    showError("analyze", e.message);
+  }
+};
+
+function poll() {
+  clearTimeout(state.polling);
+  if (!state.job) return;
+  fetch("/api/jobs/" + state.job)
+    .then((r) => r.json())
+    .then((job) => {
+      if (state.mode === "analyze") {
+        setProgress("analyze", true, job.progress, job.stage, job.message);
+        if (job.status === "analyzed" || job.status === "done") {
+          $("analyzeBtn").disabled = false;
+          setProgress("analyze", true, 100, "ready", job.message);
+          $("generateBtn").disabled = false;
+          loadKit(job.id);
+          if (job.has_video) showVideo(job);
+          return;
+        }
+        if (job.status === "error") {
+          $("analyzeBtn").disabled = false;
+          setProgress("analyze", false);
+          showError("analyze", job.error || job.message);
+          return;
+        }
+        state.polling = setTimeout(poll, 1200);
+      } else {
+        setProgress("generate", true, job.progress, job.stage, job.message);
+        if (job.status === "done" || job.status === "analyzed") {
+          setProgress("generate", true, 100, "done", job.message);
+          $("generateBtn").disabled = false;
+          if (job.has_video) showVideo(job);
+          else toast("Project ready — render skipped");
+          return;
+        }
+        if (job.status === "error") {
+          setProgress("generate", false);
+          $("generateBtn").disabled = false;
+          showError("generate", job.error || job.message);
+          return;
+        }
+        state.polling = setTimeout(poll, 1500);
+      }
+    })
+    .catch(() => { state.polling = setTimeout(poll, 2000); });
+}
+
+async function loadKit(jobId) {
+  try {
+    const r = await fetch("/api/jobs/" + jobId + "/kit");
+    if (!r.ok) return;
+    const kit = await r.json();
+    state.kit = kit;
+    $("kitStyle").textContent = kit.style.label + " · " + kit.style.name;
+    $("kitConf").textContent = "confidence " + Math.round(kit.style.confidence * 100) + "% · " + kit.style.energy + " energy";
+    $("kitCpm").textContent = kit.style.cuts_per_minute + "/min";
+    $("kitBpm").textContent = kit.style.bpm || "—";
+    $("kitAspect").textContent = kit.source.aspect;
+    $("kitDuration").textContent = kit.source.duration + "s";
+
+    $("swatches").innerHTML = kit.palette.slice(0, 10).map((p) =>
+      `<div class="swatch" title="click to copy ${p.hex}" data-hex="${p.hex}"><div class="chip" style="background:${p.hex}"></div><div class="hex">${p.hex}</div></div>`
+    ).join("");
+    $("swatches").querySelectorAll(".swatch").forEach((el) => {
+      el.onclick = () => copy(el.dataset.hex);
+    });
+    $("frames").innerHTML = kit.frames.map((f) =>
+      `<img src="/api/jobs/${jobId}/frame/${encodeURIComponent(f.split("/").pop())}" alt="reference frame" loading="lazy" />`
+    ).join("");
+    $("recipe").innerHTML = kit.recipe.map((step) => `<li>${escapeHtml(step)}</li>`).join("");
+    $("promptPack").textContent = kit.prompt_pack;
+    $("kit").classList.add("on");
+    if (!$("style").value) {
+      const match = { viral3d: "viral3d", kinetic: "kinetic", cinematic: "cinematic", documentary: "documentary", minimal: "minimal" }[kit.style.name];
+      if (match) $("style").value = match;
+    }
+  } catch (e) { console.error(e); }
+}
+
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast("Copied " + text); }
+  catch (e) { toast(text); }
+}
+$("copyPrompt").onclick = (e) => { e.preventDefault(); copy(state.kit ? state.kit.prompt_pack : ""); };
+
+function showVideo(job) {
+  const v = $("video");
+  v.src = "/api/jobs/" + job.id + "/video?t=" + Date.now();
+  $("downloadVideo").href = "/api/jobs/" + job.id + "/video";
+  $("downloadZip").href = "/api/jobs/" + job.id + "/download";
+  $("downloadProps").href = "/api/jobs/" + job.id + "/props";
+  $("videoArea").classList.add("on");
+  v.load();
+  toast("Video ready 🎬");
+}
+
+$("generateBtn").onclick = async () => {
+  if (!state.job) { toast("Analyze a reference first"); return; }
+  const lines = $("script").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  if (!lines.length) { toast("Write at least one line"); return; }
+  clearError("generate");
+  $("videoArea").classList.remove("on");
+  $("generateBtn").disabled = true;
+  setProgress("generate", true, 5, "starting", "Queueing the render…");
+  try {
+    const r = await fetch("/api/jobs/" + state.job + "/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        lines,
+        style: $("style").value || null,
+        aspect: $("aspect").value || null,
+        render: $("render").checked,
+      }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "Could not start generation");
+    state.mode = "generate";
+    poll();
+  } catch (e) {
+    $("generateBtn").disabled = false;
+    setProgress("generate", false);
+    showError("generate", e.message);
+  }
+};
+
+health();
+</script>
+</body>
+</html>

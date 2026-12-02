@@ -1,0 +1,168 @@
+name: VibeKit Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Reference source"
+        type: choice
+        options: [demo, url]
+        default: demo
+      video_url:
+        description: "Reference video URL (required when mode=url)"
+        required: false
+      script:
+        description: "Script — one beat per line (first = hook, last = CTA)"
+        required: false
+        default: |
+          HOOK: this changes everything
+          Three fast beats build the tension
+          Proof, payoff, pattern break
+          Follow for part 2
+      style:
+        description: "Style override"
+        type: choice
+        options: [auto, viral3d, kinetic, cinematic, documentary, minimal]
+        default: auto
+      aspect:
+        description: "Output frame"
+        type: choice
+        options: [auto, 9:16, 16:9, 1:1, 4:5, 4:3]
+        default: auto
+      scale:
+        description: "Render scale (0.5 = half resolution, faster)"
+        type: choice
+        options: ["1", "0.75", "0.5"]
+        default: "1"
+      audio_url:
+        description: "Optional music/voice URL (mp3/m4a) to mux into the MP4"
+        required: false
+      vision:
+        description: "Add the OpenRouter vision pass (needs OPENROUTER_API_KEY secret)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vibekit-render
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VIBEKIT_GL: swangle
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: engine/package-lock.json
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Remotion engine
+        run: npm ci --prefix engine --no-audit --no-fund
+
+      - name: Ensure Remotion browser
+        run: node engine/node_modules/@remotion/cli/remotion-cli.js browser ensure
+
+      - name: Prepare reference
+        env:
+          MODE: ${{ inputs.mode }}
+          VIDEO_URL: ${{ inputs.video_url }}
+        run: |
+          mkdir -p runs/ci
+          if [ "$MODE" = "demo" ]; then
+            echo "No reference URL — creating a synthetic 12s clip."
+            ffmpeg -y -v error \
+              -f lavfi -i "testsrc2=size=720x1280:rate=30:duration=12" \
+              -f lavfi -i "sine=frequency=220:duration=12" \
+              -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac \
+              runs/ci/source.mp4
+            echo "REF=runs/ci/source.mp4" >> "$GITHUB_ENV"
+          else
+            if [ -z "$VIDEO_URL" ]; then
+              echo "::error::video_url is required when mode=url"
+              exit 1
+            fi
+            echo "REF=$VIDEO_URL" >> "$GITHUB_ENV"
+          fi
+
+      - name: Analyze reference
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          VISION: ${{ inputs.vision }}
+        run: |
+          VISION_FLAG=""
+          if [ "$VISION" = "true" ] && [ -n "$OPENROUTER_API_KEY" ]; then
+            VISION_FLAG="--vision"
+          fi
+          python -m vibekit analyze "$REF" -o runs/ci/kit $VISION_FLAG
+          cat runs/ci/kit/style-kit.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write script
+        env:
+          SCRIPT: ${{ inputs.script }}
+        run: printf '%s\n' "$SCRIPT" > runs/ci/script.txt
+
+      - name: Generate and render
+        env:
+          STYLE: ${{ inputs.style }}
+          ASPECT: ${{ inputs.aspect }}
+          SCALE: ${{ inputs.scale }}
+          AUDIO_URL: ${{ inputs.audio_url }}
+        run: |
+          EXTRA=""
+          if [ "$STYLE" != "auto" ]; then EXTRA="$EXTRA --style $STYLE"; fi
+          if [ "$ASPECT" != "auto" ]; then EXTRA="$EXTRA --aspect $ASPECT"; fi
+
+          AUDIO=""
+          if [ -n "$AUDIO_URL" ]; then
+            curl -L --fail --retry 3 -o runs/ci/audio "$AUDIO_URL"
+            AUDIO="--audio runs/ci/audio"
+          fi
+
+          python -m vibekit generate runs/ci/kit/style-kit.json \
+            --script runs/ci/script.txt \
+            --render --concurrency 2 --scale "$SCALE" \
+            $EXTRA $AUDIO \
+            -o runs/ci/project
+
+          ffprobe -v error -show_entries format=duration \
+            -show_entries stream=width,height,r_frame_rate \
+            -of default=nw=1 runs/ci/project/video.mp4 >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload result
+        uses: actions/upload-artifact@v4
+        with:
+          name: vibekit-render
+          path: |
+            runs/ci/project/video.mp4
+            runs/ci/project/props.json
+            runs/ci/project/script.txt
+            runs/ci/project/README.md
+            runs/ci/kit/style-kit.json
+            runs/ci/kit/prompt-pack.txt
+            runs/ci/kit/style-kit.md
+          if-no-files-found: error

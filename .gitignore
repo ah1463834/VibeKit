@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+runs/
+.venv/
+.env
+engine/node_modules/
+engine/out/
