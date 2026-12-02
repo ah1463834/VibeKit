@@ -148,7 +148,8 @@ All variants share the kit palette, display/body fonts and CTA lockup.
 VibeKit is a **motion-graphics generator**, not an After Effects replacement:
 
 - It reproduces *measurable style* (colour, pacing, energy, type), not shot-for-shot composition.
-- Generated videos are typography/graphics-led; there is no 3D asset import or per-shot editing timeline yet.
+- The `explainer3d` variant draws primitive props (chip, labelled blocks, machine) in the reference's visual language; it does not recreate the reference's exact 3D models or scenes.
+- Other variants are typography/graphics-led; there is no 3D asset import or per-shot editing timeline yet.
 - The vision pass is optional and approximate; without it classification is heuristic.
 - Render times depend on the device — a 1080×1920, 10–15 s clip is the sweet spot.
 - Downloading from some platforms may require cookies / may be blocked by the platform.
